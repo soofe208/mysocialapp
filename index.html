@@ -3,44 +3,257 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>منصة اللغة العربية</title>
+  <title>المنصة الطلابية</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
-    body { font-family: Tahoma, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 20px; }
-    .box { max-width: 620px; margin: auto; background: #1e293b; padding: 20px; border-radius: 12px; }
-    input, textarea, select, button { width: 100%; margin-top: 10px; padding: 10px; border-radius: 8px; border: 0; box-sizing: border-box; }
-    button { background: #22c55e; color: #052e16; font-weight: bold; cursor: pointer; }
-    .post { background: #0f172a; padding: 12px; border-radius: 8px; margin-top: 12px; display: flex; gap: 10px; align-items: flex-start; }
-    .avatar { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; background: #334155; }
-    .tag { display: inline-block; font-size: 12px; background: #334155; padding: 2px 8px; border-radius: 999px; margin-bottom: 6px; }
+    :root {
+      --bg: #07060d; --card: #141224; --card-2: #1c1933;
+      --accent: #7c5cff; --accent-2: #38bdf8; --text: #f5f4ff;
+      --muted: #9b96b8; --border: rgba(255,255,255,0.08);
+    }
+    body.study-red { --bg: #0b0507; --card: #190b10; --card-2: #241017; --accent: #ef4444; --accent-2: #fb7185; }
+    * { box-sizing: border-box; font-family: Tahoma, system-ui, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 92px; }
+    .topbar { position: sticky; top: 0; z-index: 20; display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; background: rgba(7,6,13,0.9); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); }
+    .pill { background: var(--card); border: 1px solid var(--border); color: var(--text); padding: 8px 14px; border-radius: 999px; cursor: pointer; font-size: 13px; }
+    .wrap { max-width: 540px; margin: auto; padding: 14px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 16px; margin-bottom: 14px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn { flex: 1; background: var(--card-2); border: 1px solid var(--border); color: var(--text); padding: 11px; border-radius: 14px; cursor: pointer; font-weight: bold; }
+    .btn.primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; border: 0; }
+    input, textarea, select { width: 100%; background: var(--card-2); color: var(--text); border: 1px solid var(--border); border-radius: 14px; padding: 12px; margin-top: 8px; }
+    .badge { font-size: 11px; background: rgba(124,92,255,0.25); padding: 2px 8px; border-radius: 999px; margin-right: 6px; }
+    .avatar-lg { width: 86px; height: 86px; border-radius: 50%; object-fit: cover; border: 3px solid var(--accent); margin: 0 auto 10px; display: block; background: var(--card-2); }
+    .media-box { width: 100%; border-radius: 16px; margin-top: 10px; max-height: 360px; object-fit: cover; }
+    .chat-box { max-height: 280px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+    .msg-item { background: var(--card-2); padding: 10px 12px; border-radius: 14px; font-size: 13px; }
+    .nav { position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); width: min(520px, calc(100% - 24px)); background: rgba(20,18,36,0.95); border: 1px solid var(--border); border-radius: 26px; display: grid; grid-template-columns: repeat(5,1fr); padding: 8px 6px; z-index: 30; }
+    .nav button { background: none; border: 0; color: var(--muted); font-size: 11px; cursor: pointer; }
+    .nav button.active { color: var(--text); font-weight: bold; }
+    .page { display: none; } .page.active { display: block; }
+    .status { font-size: 12px; color: #38bdf8; margin-top: 6px; }
   </style>
 </head>
 <body>
-  <div class="box">
-    <h2>منصة اللغة العربية</h2>
-    <input id="username" placeholder="اكتب اسمك" />
-    <input id="avatarUrl" placeholder="رابط صورة شخصية (اختياري)" />
-    <select id="section">
-      <option value="بوست">بوست عام</option>
-      <option value="دراسة">دراسة</option>
-      <option value="ستوري">ستوري (منصة)</option>
-    </select>
-    <textarea id="postText" rows="3" placeholder="اكتب بوست أو ملاحظة دراسية..."></textarea>
-    <button onclick="addPost()">نشر</button>
-    <div id="feed"></div>
+  <div class="topbar">
+    <div class="row">
+      <button class="pill" onclick="openPage('study')">المنصة</button>
+      <button class="pill" onclick="document.body.classList.toggle('study-red')">🎨</button>
+    </div>
+    <b id="topTitle">تواصل</b>
   </div>
+
+  <div class="wrap">
+    <!-- تسجيل الدخول -->
+    <div id="authCard" class="card">
+      <h3 style="margin-top:0">تسجيل حساب / دخول الطلاب</h3>
+      <input id="email" type="email" placeholder="البريد الإلكتروني" />
+      <input id="password" type="password" placeholder="كلمة السر (6 أحرف أو أكثر)" />
+      <input id="fullName" placeholder="الاسم الكامل (عند إنشاء حساب جديد)" />
+      <input id="username" placeholder="اليوزر مثل: l707.s" />
+      <div class="row" style="margin-top:10px">
+        <button class="btn primary" onclick="signUp()">حساب جديد</button>
+        <button class="btn" onclick="signIn()">دخول</button>
+      </div>
+      <div id="authMsg" class="status"></div>
+    </div>
+
+    <!-- الرئيسية -->
+    <section id="home" class="page active">
+      <div class="card">
+        <input id="quickText" placeholder="شنو ببالك؟ اسأل أو شارك شي..." />
+        <input id="quickMedia" placeholder="رابط صورة أو فيديو (اختياري)" />
+        <div class="row" style="margin-top:8px">
+          <select id="quickKind" style="margin:0;flex:1">
+            <option value="post">بوست</option>
+            <option value="story">ستوري</option>
+            <option value="study">دراسة</option>
+          </select>
+          <button class="btn primary" style="flex:1" onclick="createPost()">نشر</button>
+        </div>
+      </div>
+      <div id="feedList"></div>
+    </section>
+
+    <!-- الدراسة -->
+    <section id="study" class="page">
+      <div class="card">
+        <h2 style="margin:0 0 6px">قسم الدراسة</h2>
+        <div style="color:var(--muted);font-size:13px">المنشورات الدراسية والملازم المضافة من الطلاب</div>
+      </div>
+      <div id="studyList"></div>
+    </section>
+
+    <!-- نشر -->
+    <section id="create" class="page">
+      <div class="card">
+        <h3>إضافة ستوري أو بوست</h3>
+        <input id="postMedia" placeholder="رابط صورة أو فيديو" />
+        <textarea id="postCaption" rows="4" placeholder="اكتب النص..."></textarea>
+        <button class="btn primary" style="margin-top:10px" onclick="createPost(true)">نشر الآن</button>
+      </div>
+    </section>
+
+    <!-- الدايركت والكروبات -->
+    <section id="dm" class="page">
+      <div class="card">
+        <b id="roomName">طلاب شعبة A - المرحلة الأولى</b> <span class="badge">شعبتك</span>
+        <div id="chatBox" class="chat-box"></div>
+        <div class="row" style="margin-top:10px">
+          <input id="msgInput" style="margin:0;flex:3" placeholder="اكتب رسالة للكروب..." />
+          <button class="btn primary" style="flex:1" onclick="sendMessage()">إرسال</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- حسابي -->
+    <section id="profile" class="page">
+      <div class="card" style="text-align:center">
+        <img id="pfAvatar" class="avatar-lg" src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=300" />
+        <h3 id="pfName" style="margin:4px 0">زائر</h3>
+        <div id="pfUser" style="color:var(--muted);font-size:13px">@guest</div>
+        <input id="newAvatarUrl" placeholder="رابط صورة شخصية جديدة" />
+        <input id="newNameInput" placeholder="اسم جديد" />
+        <div class="row" style="margin-top:10px">
+          <button class="btn primary" onclick="saveProfile()">حفظ البروفايل</button>
+          <button class="btn" onclick="signOut()">خروج</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <nav class="nav">
+    <button class="active" data-p="home" onclick="openPage('home')">🏠<br>الرئيسية</button>
+    <button data-p="study" onclick="openPage('study')">📚<br>الدراسة</button>
+    <button data-p="create" onclick="openPage('create')">➕<br>نشر</button>
+    <button data-p="dm" onclick="openPage('dm')">✈️<br>الكروب</button>
+    <button data-p="profile" onclick="openPage('profile')">👤<br>حسابي</button>
+  </nav>
+
   <script>
-    function addPost() {
-      const name = document.getElementById('username').value.trim() || 'مستخدم';
-      const avatar = document.getElementById('avatarUrl').value.trim();
-      const section = document.getElementById('section').value;
-      const text = document.getElementById('postText').value.trim();
-      if (!text) return;
-      const item = document.createElement('div');
-      item.className = 'post';
-      item.innerHTML = `<img class="avatar" src="${avatar || ''}" onerror="this.style.display='none'" /><div><span class="tag">${section}</span><div><b>${name}</b></div><div>${text}</div></div>`;
-      document.getElementById('feed').prepend(item);
-      document.getElementById('postText').value = '';
+    const SUPABASE_URL = 'https://hpndfavpdmcqysyqyihee.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_4aM-nvNQDKhaIvWu_rJuCw__Af4J5Wq
+    const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    let currentUser = null;
+    let currentRoomId = null;
+
+    function openPage(id) {
+      document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+      document.querySelectorAll('.nav button').forEach(b => b.classList.toggle('active', b.dataset.p === id));
+      if (id === 'study') document.body.classList.add('study-red');
+      else document.body.classList.remove('study-red');
     }
+
+    async function signUp() {
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+      const full_name = document.getElementById('fullName').value.trim() || 'طالب';
+      const username = (document.getElementById('username').value.trim() || ('u_' + Date.now())).replace(/\s+/g,'');
+      const { data, error } = await sb.auth.signUp({ email, password });
+      if (error) return setAuthMsg(error.message);
+      if (data.user) {
+        await sb.from('profiles').upsert({ id: data.user.id, full_name, username });
+        setAuthMsg('تم إنشاء الحساب! إذا طُلب تأكيد الإيميل شيك بريدك.');
+      }
+    }
+
+    async function signIn() {
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) setAuthMsg(error.message);
+      else setAuthMsg('تم تسجيل الدخول بنجاح.');
+    }
+
+    async function signOut() {
+      await sb.auth.signOut();
+      location.reload();
+    }
+
+    function setAuthMsg(m) { document.getElementById('authMsg').textContent = m; }
+
+    async function loadSession() {
+      const { data } = await sb.auth.getSession();
+      currentUser = data.session?.user || null;
+      document.getElementById('authCard').style.display = currentUser ? 'none' : 'block';
+      if (currentUser) {
+        const { data: prof } = await sb.from('profiles').select('*').eq('id', currentUser.id).single();
+        if (prof) {
+          document.getElementById('pfName').textContent = prof.full_name;
+          document.getElementById('pfUser').textContent = '@' + prof.username;
+          if (prof.avatar_url) document.getElementById('pfAvatar').src = prof.avatar_url;
+        }
+      }
+      await loadPosts();
+      await loadRoomAndMessages();
+    }
+
+    async function createPost(fromCreate = false) {
+      if (!currentUser) return alert('سجل دخول أولاً حتى تنشر.');
+      const caption = (fromCreate ? document.getElementById('postCaption').value : document.getElementById('quickText').value).trim();
+      const media_url = (fromCreate ? document.getElementById('postMedia').value : document.getElementById('quickMedia').value).trim();
+      const kind = fromCreate ? 'post' : document.getElementById('quickKind').value;
+      if (!caption && !media_url) return;
+      const { error } = await sb.from('posts').insert({ user_id: currentUser.id, kind, caption, media_url });
+      if (error) return alert(error.message);
+      document.getElementById('quickText').value = '';
+      document.getElementById('quickMedia').value = '';
+      document.getElementById('postCaption').value = '';
+      document.getElementById('postMedia').value = '';
+      await loadPosts();
+      openPage('home');
+    }
+
+    async function loadPosts() {
+      const { data } = await sb.from('posts').select('*, profiles(full_name, username, avatar_url)').order('created_at', { ascending: false }).limit(30);
+      const list = data || [];
+      const renderCard = p => `
+        <div class="card">
+          <b>${p.profiles?.full_name || 'طالب'}</b> <span class="badge">${p.kind}</span>
+          <div style="color:var(--muted);font-size:12px">@${p.profiles?.username || ''}</div>
+          <p>${p.caption || ''}</p>
+          ${p.media_url ? `<img class="media-box" src="${p.media_url}" onerror="this.style.display='none'" />` : ''}
+        </div>`;
+      document.getElementById('feedList').innerHTML = list.map(renderCard).join('') || '<div class="card">ماكو منشورات بعد.</div>';
+      document.getElementById('studyList').innerHTML = list.filter(p => p.kind === 'study').map(renderCard).join('') || '<div class="card">ماكو منشورات دراسية بعد.</div>';
+    }
+
+    async function loadRoomAndMessages() {
+      const { data: rooms } = await sb.from('rooms').select('*').limit(1);
+      if (!rooms || !rooms.length) return;
+      currentRoomId = rooms[0].id;
+      document.getElementById('roomName').textContent = rooms[0].name;
+      const { data: msgs } = await sb.from('messages').select('*, profiles(full_name)').eq('room_id', currentRoomId).order('created_at', { ascending: true }).limit(50);
+      document.getElementById('chatBox').innerHTML = (msgs || []).map(m =>
+        `<div class="msg-item"><b>${m.profiles?.full_name || 'طالب'}:</b> ${m.body}</div>`
+      ).join('');
+    }
+
+    async function sendMessage() {
+      if (!currentUser || !currentRoomId) return alert('سجل دخول أولاً.');
+      const body = document.getElementById('msgInput').value.trim();
+      if (!body) return;
+      const { error } = await sb.from('messages').insert({ room_id: currentRoomId, sender_id: currentUser.id, body });
+      if (error) return alert(error.message);
+      document.getElementById('msgInput').value = '';
+      await loadRoomAndMessages();
+    }
+
+    async function saveProfile() {
+      if (!currentUser) return alert('سجل دخول أولاً.');
+      const full_name = document.getElementById('newNameInput').value.trim() || document.getElementById('pfName').textContent;
+      const avatar_url = document.getElementById('newAvatarUrl').value.trim() || document.getElementById('pfAvatar').src;
+      const { error } = await sb.from('profiles').update({ full_name, avatar_url }).eq('id', currentUser.id);
+      if (error) return alert(error.message);
+      await loadSession();
+      alert('تم حفظ البروفايل.');
+    }
+
+    sb.channel('room-msgs').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, loadRoomAndMessages).subscribe();
+    sb.auth.onAuthStateChange(loadSession);
+    loadSession();
   </script>
 </body>
 </html>
